@@ -120,6 +120,13 @@ const enumCheck = (column: string, field: Field) =>
     ? ` CHECK (${column} IN (${field.enum_values.map((value) => `'${snake(value)}'`).join(", ")}))`
     : "";
 
+/** People live in shell.users in ML Suite; anything else the app owns. */
+const PEOPLE = /^(users?|persons?|people|employees?|staff|members?|technicians?|assignees?|owners?)$/i;
+const referenceTable = (schema: string, model: MlsuiteUiModel, target: string) =>
+  PEOPLE.test(target.trim()) && !model.entities.some((entity) => entity.name.toLowerCase() === target.toLowerCase())
+    ? "shell.users"
+    : `${schema}.${plural(snake(target))}`;
+
 const migration = (slug: string, model: MlsuiteUiModel) => {
   const schema = snake(slug);
   const tables = model.entities.map((entity) => {
@@ -128,7 +135,7 @@ const migration = (slug: string, model: MlsuiteUiModel) => {
       const notNull = field.required === true ? " NOT NULL" : "";
       const reference =
         field.type === "reference" && field.reference
-          ? ` REFERENCES ${schema}.${plural(snake(field.reference))}(id)`
+          ? ` REFERENCES ${referenceTable(schema, model, field.reference)}(id)`
           : "";
       return `  ${column} ${SQL_TYPES[field.type]}${notNull}${reference}${enumCheck(column, field)},`;
     });

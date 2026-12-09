@@ -91,6 +91,8 @@ describe("ML Suite design mapping", () => {
     expect(accent?.token).toBe("mls-accent");
     expect(accent?.utility).toBe("bg-mls-accent");
     expect(mapping.colours.find((colour) => colour.role === "background")?.token).toBe("mls-canvas");
+    // A far source colour with a role takes the role's primary token.
+    expect(mapToMlsuiteDesign(profile, { ...model, colours: [{ value: "#f5f5f5", role: "surface" }] }).colours[0]?.token).toBe("mls-panel");
     expect(mapping.typography[0]).toMatchObject({ utility: "text-mls-2xl", weight_utility: "font-mls-semibold" });
     expect(mapping.components.find((c) => c.region === "filter-bar")).toMatchObject({
       use: "FilterBarShell",
@@ -136,7 +138,8 @@ describe("ML Suite blueprint", () => {
     expect(sql).toContain("CREATE TABLE IF NOT EXISTS tracker.items (");
     expect(sql).toContain("asset_tag TEXT NOT NULL,");
     expect(sql).toContain("CHECK (status IN ('in_use', 'spare'))");
-    expect(sql).toContain("owner TEXT REFERENCES tracker.persons(id)");
+    // People are never an app table: they resolve to shell.users.
+    expect(sql).toContain("owner TEXT REFERENCES shell.users(id)");
   });
 
   it("styles pages only with mls-* utilities and never hard-codes colours", () => {

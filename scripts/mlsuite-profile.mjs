@@ -2,7 +2,7 @@
 // ML fork: generate an ML Suite design/stack profile from a local mlsuite checkout.
 //
 //   node scripts/mlsuite-profile.mjs <mlsuite-dir> [--out profiles/mlsuite.json]
-//          [--palette navy] [--mode dark]
+//          [--palette <id>] [--mode light|dark]  (default: the shell's DEFAULT_UI_PREFS)
 //
 // The profile is read from the real source every time so it never drifts:
 // colour tokens from apps/shell/src/app/globals.css (the selected palette and
@@ -26,8 +26,13 @@ if (root === undefined) {
   process.exit(2);
 }
 const mlsuite = resolve(root);
-const palette = flag("palette", "navy");
-const mode = flag("mode", "dark");
+// The palette staff actually see: DEFAULT_UI_PREFS in the shell (prefsToDataAttrs
+// pins everyone to it since the 2026-11 "one standard appearance" design). Read
+// it from the code rather than assuming one, so a design change follows through.
+const prefsSource = readFileSync(join(mlsuite, "apps/shell/src/lib/user-ui-prefs.ts"), "utf8");
+const defaults = prefsSource.slice(prefsSource.indexOf("export const DEFAULT_UI_PREFS"));
+const palette = flag("palette", defaults.match(/palette:\s*'([^']+)'/)?.[1] ?? "navy");
+const mode = flag("mode", defaults.match(/mode:\s*'([a-z]+)'/)?.[1] ?? "dark");
 const out = resolve(flag("out", "profiles/mlsuite.json"));
 
 const read = (relative) => {

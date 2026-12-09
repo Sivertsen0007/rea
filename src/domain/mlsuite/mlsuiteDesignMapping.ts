@@ -71,7 +71,9 @@ const ROLE_TOKENS: Readonly<Record<string, readonly string[]>> = {
   background: ["mls-canvas", "mls-bg"],
   surface: ["mls-panel", "mls-panel-alt", "mls-paper"],
   text: ["mls-text", "mls-text-strong"],
-  "muted-text": ["mls-text-muted", "mls-text-faint", "mls-text-disabled"],
+  // Faint and disabled inks are below text contrast in ML Suite (glyphs only),
+  // so words always land on muted.
+  "muted-text": ["mls-text-muted"],
   border: ["mls-border", "mls-border-soft", "mls-border-faint"],
   accent: ["mls-accent", "mls-accent-alt", "mls-accent-deep"],
   success: ["mls-success"],
@@ -121,7 +123,13 @@ const mapColour = (
   const ranked = (pool.length > 0 ? pool : candidates)
     .map((entry) => ({ ...entry, distance: deltaE(rgb, entry.rgb) }))
     .sort((left, right) => left.distance - right.distance);
-  const best = ranked[0];
+  // With a known role the source theme is being swapped, so hue distance says
+  // little: take the role's primary token unless another token of the role is
+  // a close match (a source that already resembles ML keeps its nuance).
+  const primary =
+    preferred.length > 0 ? ranked.find((entry) => entry.token.token === preferred[0]) : undefined;
+  const nearest = ranked[0];
+  const best = primary !== undefined && (nearest === undefined || nearest.distance >= 5) ? primary : nearest;
   if (best === undefined)
     return {
       observed: observed.value,
@@ -206,7 +214,9 @@ const REGION_COMPONENTS: Readonly<Record<MlsuiteRegionKind, ComponentChoice>> = 
   tabs: { names: ["InkHeaderNav"], note: "Sub-tabs as links with the accent underline, matching the shell." },
   modal: { names: ["CardModal"], note: "Modal for record detail or quick edit." },
   chart: { names: [], note: "No shared chart component in the profile: follow the analytics app's pattern." },
-  kanban: { names: ["Kanban"], note: "Shared Kanban board." },
+  // The shell's Kanban component is bound to Trello cards and lists, so it is
+  // not a generic board; a stage-column board is built per app.
+  kanban: { names: [], note: "The shell Kanban is Trello-bound: build stage columns with mls-* classes and a server action to move a card." },
   calendar: { names: ["WhosOut"], note: "No generic calendar component; WhosOut shows the people calendar pattern." },
   timeline: { names: ["Timeline"], note: "Activity history." },
   status: { names: ["StatusBadge", "Chip", "StageChip"], note: "Status pills: StatusBadge from @mlsuite/ui first." },
