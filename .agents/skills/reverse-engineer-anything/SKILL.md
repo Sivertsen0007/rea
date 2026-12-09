@@ -162,6 +162,11 @@ explicit path or endpoint and do not need it.
   `capture_browser_scenario` with declared actions. See
   [runtime observation](references/runtime-observation.md) for connect/launch
   and the focused follow-up browser tools.
+- Rebuild software on the ML Suite stack and design system (rea-ml fork),
+  from a request such as "rebuild this app so it fits ML Suite": read
+  [ML Suite rebuild](references/mlsuite-rebuild.md); it observes with the usual
+  tools, then maps with `map_to_mlsuite_design` and writes the blueprint with
+  `export_mlsuite_blueprint`.
 - Agent environment (AgentEnv bundle) of a web application: read
   [environments](references/environments.md) before recording; it records with
   `capture_browser_scenario` and writes the bundle with `export_environment_bundle`.
@@ -516,6 +521,8 @@ questions remain open.
 - Agent environments (AgentEnv bundles) of a web application, recorded from
   a live instance or a HAR:
   [references/environments.md](references/environments.md)
+- ML Suite rebuilds (rea-ml fork):
+  [references/mlsuite-rebuild.md](references/mlsuite-rebuild.md)
 - Tasks for a desktop application's exported environment:
   [references/environments.md](references/environments.md#tasks-for-a-desktop-application-environment)
 - A desktop app environment from a request, built and witnessed on build

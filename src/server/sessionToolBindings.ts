@@ -54,6 +54,10 @@ import { inspectEvtxArchiveEvidence } from "../application/evtxArchive/EvtxArchi
 import { inspectNtfsJournalEvidence } from "../application/ntfs/NtfsJournalService.js";
 import { evaluateReconstructionCoverage } from "../application/ReconstructionCoverageService.js";
 import { exportEnvironmentBundleTool } from "../application/environment/environmentBundleTool.js";
+import {
+  exportMlsuiteBlueprintTool,
+  mapToMlsuiteDesignTool,
+} from "../application/mlsuite/mlsuiteTools.js";
 import { PlaywrightTraceService } from "../application/playwrightTrace/PlaywrightTraceService.js";
 import { PlaywrightTraceDecoder } from "../browser/history/playwrightTrace/PlaywrightTraceDecoder.js";
 import {
@@ -449,6 +453,19 @@ export const bindApplicationWorkflowTools = (
               ),
             );
       },
+    },
+    // ML fork: rebuild observed software on the ML Suite stack.
+    map_to_mlsuite_design: {
+      admission: "application",
+      admitted: true,
+      value: async (rawInput, { signal }) =>
+        mapToMlsuiteDesignTool(rawInput, { signal }),
+    },
+    export_mlsuite_blueprint: {
+      admission: "application",
+      admitted: true,
+      value: async (rawInput, { signal }) =>
+        exportMlsuiteBlueprintTool(rawInput, { signal }),
     },
   };
 };

@@ -57,6 +57,7 @@ import { GDB_TOOL_CONTRACTS } from "./gdbToolContracts.js";
 import { RIZIN_DEBUG_TOOL_CONTRACTS } from "./rizinDebugToolContracts.js";
 import { FRIDA_TOOL_CONTRACTS } from "./fridaToolContracts.js";
 import { ENVIRONMENT_TOOL_CONTRACTS } from "./environmentToolContracts.js";
+import { MLSUITE_TOOL_CONTRACTS } from "./mlsuiteToolContracts.js";
 import { BROWSER_TOOL_CONTRACTS } from "./browserToolContracts.js";
 import { BROWSER_SCENARIO_TOOL_CONTRACTS } from "./browserScenarioToolContracts.js";
 
@@ -116,6 +117,7 @@ const CATALOG_CONTRACT_GROUPS = {
   WEB_RUNTIME_TOOL_CONTRACTS,
   WEB_NETWORK_CAPTURE_TOOL_CONTRACTS,
   ENVIRONMENT_TOOL_CONTRACTS,
+  MLSUITE_TOOL_CONTRACTS,
   DESKTOP_BUILD_TOOL_CONTRACTS,
   JAVASCRIPT_RECOVERY_TOOL_CONTRACTS,
   SESSION_TOOL_CONTRACTS,

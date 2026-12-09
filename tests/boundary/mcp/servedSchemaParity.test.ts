@@ -647,10 +647,13 @@ const KNOWN_GAPS: Readonly<Record<string, KnownGap>> = {
       "compare_artifacts right.*",
       "compare_source_to_bundle reference.*",
       "evaluate_reconstruction_coverage coverage.*",
+      // ML fork: the UI model is validated in full by its zod schema on the server.
+      "export_mlsuite_blueprint ui_model.*",
       "export_build_environment tasks.[].*",
       "inspect_analysis_view source.*",
       "inspect_analysis_view view.*",
       "inspect_api_contract view.*",
+      "map_to_mlsuite_design ui_model.*",
       "trace_application_feature seed.*",
       "trace_javascript_semantics query.*",
     ],
