@@ -26,6 +26,73 @@ explain how a feature works, show the evidence, and build a version for your pro
 
 </div>
 
+## This fork: rea-ml (ML Suite rebuilds)
+
+> This is the Master Liveaboards fork of
+> [morluto/rea](https://github.com/morluto/rea) (MIT). Branch `main` mirrors
+> upstream; branch `ml/main` holds our changes. Everything below this section
+> is the upstream README, unchanged.
+
+**What it adds.** REA observes a piece of software. The fork turns those
+observations into a draft rebuild on the ML Suite stack (Next.js shell,
+`apps/<slug>` domain package, SQL migrations + pg) with the ML Suite design
+tokens (`mls-*` utilities, `platform/ui` components). Two extra MCP tools:
+
+| Tool                       | Does                                                                                                                                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `map_to_mlsuite_design`    | Maps observed colours (with roles), type and screen regions to ML tokens and existing ML Suite components. Returns what could not be mapped.                                        |
+| `export_mlsuite_blueprint` | Writes `blueprint.json`, `token-map.json`, a `scaffold/` that follows the ML Suite structure, and `fidelity/screens.json` to a new folder. Never writes into the ML Suite checkout. |
+
+**Set up (Mac).**
+
+```bash
+git clone -b ml/main https://github.com/Sivertsen0007/rea.git ~/Documents/rea-ml
+cd ~/Documents/rea-ml
+npx -y npm@11.21.3 ci && npx -y npm@11.21.3 run build:cached
+```
+
+Register it as its own MCP server, `rea-ml`, next to (or instead of) the
+upstream `rea`: command `node`, args `<checkout>/scripts/rea.mjs mcp`, with the
+same `GHIDRA_INSTALL_DIR` and `JAVA_HOME` env as upstream REA.
+
+**Use it.**
+
+1. Make a fresh ML Suite profile from the live code (gitignored, local only):
+   `node scripts/mlsuite-profile.mjs <mlsuite-checkout> --out <abs>/profiles/mlsuite.json`
+2. Observe the source app with the normal REA tools (web, Electron, desktop,
+   Android, iOS). Signed-in web apps are observed in the user's own browser
+   through the Claude in Chrome extension, never a separate or incognito
+   browser, never with a typed password.
+3. Fill one UI model, run `map_to_mlsuite_design`, then
+   `export_mlsuite_blueprint`.
+4. Build in an ML Suite worktree branch, never main. No push to main or
+   deploy without the owner's approval.
+
+The full workflow, the UI model fields and the checklist for an analysis you
+can build from are in
+[`mlsuite-rebuild.md`](.agents/skills/reverse-engineer-anything/references/mlsuite-rebuild.md).
+
+**Rules.** Only analyse software we have the right to (our own, licensed, or
+interoperability). The rebuild describes behaviour and is written new: never
+copy the source app's code, logos, images or wording. Personal data seen
+while recording stays local.
+
+**Where our changes live** (kept in their own files so upstream rebases stay
+easy): `src/domain/mlsuite/`, `src/application/mlsuite/`,
+`src/contracts/mlsuiteToolContracts.ts`, `scripts/mlsuite-profile.mjs`, the
+skill reference above, plus small hooks in `toolContracts.ts`,
+`toolFamilies.ts`, `sessionToolBindings.ts` and `servedSchemaParity.test.ts`.
+
+**Upkeep (monthly).**
+
+```bash
+git fetch upstream && git rebase upstream/main
+npx -y npm@11.21.3 ci && npx -y npm@11.21.3 run build:cached
+npx vitest run src/domain/mlsuite/ && npx -y npm@11.21.3 run check:fast
+```
+
+---
+
 ## What REA does
 
 See a feature in an app that you want in your own product? Ask your agent to
