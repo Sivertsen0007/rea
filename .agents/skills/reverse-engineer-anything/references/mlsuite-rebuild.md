@@ -35,13 +35,33 @@ build in a worktree branch.
 
 Pick the REA tools for the source kind and collect only what the UI model needs:
 
-| Source | Screens and regions | Colours and type | Entities and API |
-|---|---|---|---|
-| Web | `inspect_web_page`, `capture_web_screenshot` | computed styles from `inspect_web_page` | `capture_browser_scenario` with network bodies, or `inspect_web_network_capture` on a HAR |
-| Electron | `inspect_electron_page`, `capture_electron_scenario` | same as web | `recover_javascript_sources`, captured network |
-| macOS / desktop | `capture_native_ui_scenario`, `observe_native_ui` | screenshots | `inspect_sqlite_database` for local stores |
-| Android | `decode_android_resources`, `project_android_application_graph`, `capture_adb_screen` | `res/values/colors.xml`, styles | `inspect_android_class`, captured traffic |
-| iOS | `decode_interface_builder`, `inspect_asset_catalog`, `project_apple_application_graph` | asset catalog colours | `inspect_keyed_archive`, captured traffic |
+| Source          | Screens and regions                                                                    | Colours and type                        | Entities and API                                                                          |
+| --------------- | -------------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Web             | `inspect_web_page`, `capture_web_screenshot`                                           | computed styles from `inspect_web_page` | `capture_browser_scenario` with network bodies, or `inspect_web_network_capture` on a HAR |
+| Electron        | `inspect_electron_page`, `capture_electron_scenario`                                   | same as web                             | `recover_javascript_sources`, captured network                                            |
+| macOS / desktop | `capture_native_ui_scenario`, `observe_native_ui`                                      | screenshots                             | `inspect_sqlite_database` for local stores                                                |
+| Android         | `decode_android_resources`, `project_android_application_graph`, `capture_adb_screen`  | `res/values/colors.xml`, styles         | `inspect_android_class`, captured traffic                                                 |
+| iOS             | `decode_interface_builder`, `inspect_asset_catalog`, `project_apple_application_graph` | asset catalog colours                   | `inspect_keyed_archive`, captured traffic                                                 |
+
+### Logged-in web apps (SaaS)
+
+For a hosted app the user is already signed in to, observe it in the user's
+own browser through the Claude in Chrome extension (`claude --chrome`, also
+headless with `--print`). Do not start a separate, incognito or debug-port
+browser and do not ask for or type a password. If the session is logged out,
+stop and say so.
+
+- Open your own new tab, never touch the user's other tabs, close it at the end.
+- Screenshots with `save_to_disk`, copied in as `shots/<screen-id>.png`. Page
+  structure, fields and actions from the page reader. Record each flow step
+  by step (what you clicked, what appeared).
+- Observe a third-party product as a user: screens, states, flows, roles.
+  Do not decompile or save its scripts, images, icons, logos or copy.
+- Work on a test board or project made for the analysis, with fictional
+  content, in a private space. In a shared or company space: only with the
+  user's explicit permission, a new private test item only, never invite,
+  mention or assign anyone, and delete it afterwards.
+- The rea-ml tools still do the ML Suite side: map, export and coverage.
 
 ## Fill the UI model
 
@@ -72,6 +92,21 @@ Omit what you did not observe. Never guess a field type or a purpose.
    `output_directory`. Use `dry_run: true` first if the user wants to see the
    file list.
 3. Walk the user through `open_questions` (README.md lists them too).
+
+## Make the analysis buildable
+
+A builder that only has your output must not have to guess. Before you hand
+over, check that you have, per screen: a screenshot (plus empty, error and
+modal states), fields, actions, the empty state in words and what each role
+may see and do. Per entity: fields with types and relations. Per main user
+journey: the steps and the expected results in plain words. Coverage from
+`evaluate_reconstruction_coverage` should be at least 90%; with the app's own
+source, aim for close to 100%. Carry every open question as an unknown
+(open, resolved or accepted) rather than guessing.
+
+A cheap final test: give the output to a fresh reader with no other context
+and ask which questions they would have to ask before building. Fill the
+blocking ones; leave accepted unknowns for the user to decide.
 
 ## Hand over to a build
 
