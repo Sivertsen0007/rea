@@ -28,8 +28,67 @@ build in a worktree branch.
   node scripts/mlsuite-profile.mjs <mlsuite-checkout> --out <abs>/profiles/mlsuite.json
   ```
 
-  Defaults: palette `navy`, mode `dark` (what staff use). The profile is local
-  data and is gitignored.
+  Defaults: the shell's `DEFAULT_UI_PREFS` palette and mode (what staff see).
+  The profile is local data and is gitignored. Regenerate it whenever a
+  significant ML Suite change (design, shared components, app layout) lands
+  on main, so blueprints follow what is actually live.
+
+- Ask about existing data and cutover now, not at deploy (see below).
+
+## Existing data and cutover
+
+In the Projects 2.0 rebuild we found out at deploy time that production held
+869 real cards in the old app being replaced. Ask this before any build:
+
+- Per entity: does real data exist today, in ML Suite, in the source app,
+  both or neither? How many records in production (not staging)?
+- Per entity, the operator's decision: `migrate`, `delete`, `side_by_side`
+  (old and new run together for a period) or `unknown`.
+- Put the answers in `ui_model.existing_data`. Anything not listed is
+  `unknown` and the blueprint carries it as an open question at the top of
+  the list. Never guess a location, count or decision.
+- Migrating or deleting production data is a prod data operation: the
+  operator approves it, and it runs as its own reviewed step.
+
+## Integrations to retire
+
+When the new app replaces something (an old ML Suite app, the Trello
+integration, a sheet), list it in `ui_model.retire` with the ML Suite apps
+that own code for it. Retiring is inventory first, removal second:
+
+1. Inventory every file, route, server action, worker job, MCP tool, webhook,
+   env var, secret, setting, nav entry, dashboard widget source, table and
+   column that belongs to it. `grep` the whole monorepo, not just the app.
+2. One idempotent drop migration per owning app (`DROP ... IF EXISTS`), as a
+   new numbered migration. Never edit an old migration.
+3. Deleting its data is a prod data operation: the operator approves it.
+4. After deploy, remove its secrets from the server env and from SOPS.
+
+## ML Suite patterns to reuse
+
+A rebuild uses what ML Suite already has instead of copying the source app's
+own version. The blueprint README lists the ones that match the observations;
+check the rest with the user.
+
+- **Per-user settings**: one table `<app>.user_settings (user_id PK, settings
+  jsonb, updated_at)`, validated by a zod schema in the domain package. One
+  settings page with a single Save bar at the bottom, not a save per section.
+- **Own notification inbox**: every write goes through the shared
+  `notifyUser` (`shell.notifications`, a `source` per app) so realtime and
+  read state work. The app may hide its source from the shared bell and show
+  its own bell and full inbox page.
+- **Email digest**: a small worker module registered in the shell worker.
+  Idempotent per `(user, period_key)` with a UNIQUE table. Race-test it on
+  both pool shapes (`db().pool` is a routedPool without `totalCount`). Inject
+  the send function in tests. Include only content the recipient can open at
+  send time, plus an unsubscribe link to the settings page.
+- **Trash instead of hard delete**: soft delete with restore; a timed purge
+  worker is the only hard delete.
+- **Requests -> app link**: an optional per-space or per-gate link from the
+  Requests app, automatic or manual.
+- **Files under 500 lines** (structure-lint enforces it).
+- **Privacy rule**: a person never learns anything about a record they cannot
+  open, not in lists, counts, search, notifications, digests or errors.
 
 ## Observe the source
 
@@ -80,6 +139,9 @@ One `ui_model` object, the same for every source kind:
 - `entities[]`: fields with types from the fixed list; `unknown` when not
   observed.
 - `api_calls[]` and `actions[]`.
+- `existing_data[]`: per entity, `location`, `record_count`, `decision`
+  (defaults `unknown`; only the operator's answer goes here).
+- `retire[]`: apps or integrations this rebuild replaces, with `owner_apps`.
 
 Omit what you did not observe. Never guess a field type or a purpose.
 
@@ -91,7 +153,8 @@ Omit what you did not observe. Never guess a field type or a purpose.
 2. `export_mlsuite_blueprint` with an `app_slug` and an absent
    `output_directory`. Use `dry_run: true` first if the user wants to see the
    file list.
-3. Walk the user through `open_questions` (README.md lists them too).
+3. Walk the user through `open_questions` (README.md lists them too). The
+   existing-data and retire questions come first: settle them before build.
 
 ## Make the analysis buildable
 

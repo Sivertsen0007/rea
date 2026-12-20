@@ -9,6 +9,7 @@
  * finish inside a worktree, never a finished app: every TODO names what the
  * observation could not settle.
  */
+import { buildCutover } from "./mlsuiteCutover.js";
 import { chooseComponent, mapToMlsuiteDesign } from "./mlsuiteDesignMapping.js";
 import type {
   MlsuiteDesignMapping,
@@ -52,7 +53,12 @@ const camel = (value: string) => {
   return name[0]?.toLowerCase() + name.slice(1);
 };
 
-const plural = (value: string) => (/s$/.test(value) ? value : /y$/.test(value) ? `${value.slice(0, -1)}ies` : `${value}s`);
+const plural = (value: string) =>
+  value.endsWith("s")
+    ? value
+    : value.endsWith("y")
+      ? `${value.slice(0, -1)}ies`
+      : `${value}s`;
 
 const SQL_TYPES: Readonly<Record<MlsuiteFieldType, string>> = {
   string: "TEXT",
@@ -112,7 +118,9 @@ const columnsOf = (entity: Entity) => {
   const seen = new Set<string>(["id", "created_at", "updated_at"]);
   return entity.fields
     .map((field) => ({ field, column: snake(field.name) }))
-    .filter(({ column }) => (seen.has(column) ? false : (seen.add(column), true)));
+    .filter(({ column }) =>
+      seen.has(column) ? false : (seen.add(column), true),
+    );
 };
 
 const enumCheck = (column: string, field: Field) =>
@@ -121,9 +129,17 @@ const enumCheck = (column: string, field: Field) =>
     : "";
 
 /** People live in shell.users in ML Suite; anything else the app owns. */
-const PEOPLE = /^(users?|persons?|people|employees?|staff|members?|technicians?|assignees?|owners?)$/i;
-const referenceTable = (schema: string, model: MlsuiteUiModel, target: string) =>
-  PEOPLE.test(target.trim()) && !model.entities.some((entity) => entity.name.toLowerCase() === target.toLowerCase())
+const PEOPLE =
+  /^(users?|persons?|people|employees?|staff|members?|technicians?|assignees?|owners?)$/i;
+const referenceTable = (
+  schema: string,
+  model: MlsuiteUiModel,
+  target: string,
+) =>
+  PEOPLE.test(target.trim()) &&
+  !model.entities.some(
+    (entity) => entity.name.toLowerCase() === target.toLowerCase(),
+  )
     ? "shell.users"
     : `${schema}.${plural(snake(target))}`;
 
@@ -175,7 +191,8 @@ const typesFile = (slug: string, model: MlsuiteUiModel) =>
       `export type ${pascal(entity.name)} = {`,
       "  id: string;",
       ...columnsOf(entity).map(
-        ({ field, column }) => `  ${camel(column)}${field.required === true ? "" : "?"}: ${TS_TYPES[field.type]};`,
+        ({ field, column }) =>
+          `  ${camel(column)}${field.required === true ? "" : "?"}: ${TS_TYPES[field.type]};`,
       ),
       "  createdAt: Date;",
       "  updatedAt: Date;",
@@ -194,7 +211,9 @@ const queriesFile = (slug: string, model: MlsuiteUiModel) => {
     " * here: the route layout gates the caller.",
     " */",
     "import type { Pool } from '@mlsuite/db';",
-    imports.length > 0 ? `import type { ${imports.join(", ")} } from '../types';` : "",
+    imports.length > 0
+      ? `import type { ${imports.join(", ")} } from '../types';`
+      : "",
     "",
     ...model.entities.flatMap((entity) => {
       const type = pascal(entity.name);
@@ -212,7 +231,8 @@ const queriesFile = (slug: string, model: MlsuiteUiModel) => {
         `const to${type} = (row: ${type}Row): ${type} => ({`,
         "  id: row.id,",
         ...columns.map(
-          ({ field, column }) => `  ${camel(column)}: row.${column} as ${type}['${camel(column)}'],${field.required === true ? "" : ""}`,
+          ({ field, column }) =>
+            `  ${camel(column)}: row.${column} as ${type}['${camel(column)}'],${field.required === true ? "" : ""}`,
         ),
         "  createdAt: row.created_at,",
         "  updatedAt: row.updated_at,",
@@ -236,13 +256,21 @@ const queriesFile = (slug: string, model: MlsuiteUiModel) => {
   ].join("\n");
 };
 
-const routeOf = (slug: string, model: MlsuiteUiModel, screen: MlsuiteUiModel["screens"][number]): string => {
-  const parent = screen.parent_id ? model.screens.find((candidate) => candidate.id === screen.parent_id) : undefined;
+const routeOf = (
+  slug: string,
+  model: MlsuiteUiModel,
+  screen: MlsuiteUiModel["screens"][number],
+): string => {
+  const parent = screen.parent_id
+    ? model.screens.find((candidate) => candidate.id === screen.parent_id)
+    : undefined;
   const base = parent ? routeOf(slug, model, parent) : `/${slug}`;
   // A detail screen under a parent becomes <parent>/[param]; any other child
   // and every top-level screen gets its own segment.
   const own =
-    screen.id === "index" || screen.id === slug || (parent !== undefined && screen.dynamic_param !== undefined)
+    screen.id === "index" ||
+    screen.id === slug ||
+    (parent !== undefined && screen.dynamic_param !== undefined)
       ? ""
       : `/${screen.id}`;
   const parameter = screen.dynamic_param ? `/[${screen.dynamic_param}]` : "";
@@ -255,14 +283,24 @@ const pageFile = (
   model: MlsuiteUiModel,
   screen: MlsuiteUiModel["screens"][number],
 ) => {
-  const regions = screen.regions.map((region) => ({ region, choice: chooseComponent(profile, region.kind) }));
-  const tableRegion = screen.regions.find((region) => region.kind === "table" || region.kind === "list");
+  const regions = screen.regions.map((region) => ({
+    region,
+    choice: chooseComponent(profile, region.kind),
+  }));
+  const tableRegion = screen.regions.find(
+    (region) => region.kind === "table" || region.kind === "list",
+  );
   const entity = tableRegion?.entity
-    ? model.entities.find((candidate) => candidate.name.toLowerCase() === tableRegion.entity?.toLowerCase())
+    ? model.entities.find(
+        (candidate) =>
+          candidate.name.toLowerCase() === tableRegion.entity?.toLowerCase(),
+      )
     : undefined;
   const component = `${pascal(screen.id)}Page`;
   const columns = tableRegion?.fields ?? entity?.fields ?? [];
-  const entityColumns = new Set(entity ? columnsOf(entity).map(({ column }) => column) : []);
+  const entityColumns = new Set(
+    entity ? columnsOf(entity).map(({ column }) => column) : [],
+  );
   const lines = [
     "/**",
     ` * ${routeOf(slug, model, screen)} - ${screen.title}.`,
@@ -278,20 +316,26 @@ const pageFile = (
     "import { redirect } from 'next/navigation';",
     "import { getCurrentUser } from '@/lib/session';",
     entity ? "import { db } from '@/lib/auth-singleton';" : "",
-    entity ? `import { list${plural(pascal(entity.name))} } from '@mlsuite-app/${slug}';` : "",
+    entity
+      ? `import { list${plural(pascal(entity.name))} } from '@mlsuite-app/${slug}';`
+      : "",
     "",
     "export const dynamic = 'force-dynamic';",
     "",
     `export default async function ${component}() {`,
     "  const user = await getCurrentUser();",
     "  if (!user) redirect('/signin');",
-    entity ? `  const rows = await list${plural(pascal(entity.name))}(db().pool);` : "",
+    entity
+      ? `  const rows = await list${plural(pascal(entity.name))}(db().pool);`
+      : "",
     "",
     "  return (",
     '    <div className="flex flex-col gap-6">',
     "      <header>",
     `        <h1 className="text-mls-2xl font-semibold tracking-mls-tight text-mls-text-strong">${screen.title}</h1>`,
-    screen.purpose ? `        <p className="text-mls-sm text-mls-text-muted">${screen.purpose.replace(/[{}<>]/g, "")}</p>` : "",
+    screen.purpose
+      ? `        <p className="text-mls-sm text-mls-text-muted">${screen.purpose.replace(/[{}<>]/g, "")}</p>`
+      : "",
     "      </header>",
   ];
   if (entity && columns.length > 0) {
@@ -299,17 +343,19 @@ const pageFile = (
       '      <table className="w-full border-collapse text-mls-sm">',
       "        <thead>",
       '          <tr className="border-b border-mls-border text-left text-mls-xs uppercase tracking-mls-eyebrow text-mls-text-muted">',
-      ...columns.map((field) => `            <th className="py-2 pr-3">${field.name.replace(/[{}<>]/g, "")}</th>`),
+      ...columns.map(
+        (field) =>
+          `            <th className="py-2 pr-3">${field.name.replace(/[{}<>]/g, "")}</th>`,
+      ),
       "          </tr>",
       "        </thead>",
       "        <tbody>",
       "          {rows.map((row) => (",
       '            <tr key={row.id} className="border-b border-mls-border-soft">',
-      ...columns.map(
-        (field) =>
-          entityColumns.has(snake(field.name))
-            ? `              <td className="py-1.5 pr-3">{String(row.${camel(snake(field.name))} ?? '-')}</td>`
-            : `              <td className="py-1.5 pr-3 text-mls-text-muted">{/* TODO "${field.name.replace(/\*\//g, "")}" is not a field of ${entity.name}: join or derive it */}-</td>`,
+      ...columns.map((field) =>
+        entityColumns.has(snake(field.name))
+          ? `              <td className="py-1.5 pr-3">{String(row.${camel(snake(field.name))} ?? '-')}</td>`
+          : `              <td className="py-1.5 pr-3 text-mls-text-muted">{/* TODO "${field.name.replace(/\*\//g, "")}" is not a field of ${entity.name}: join or derive it */}-</td>`,
       ),
       "            </tr>",
       "          ))}",
@@ -317,16 +363,24 @@ const pageFile = (
       "      </table>",
     );
   }
-  for (const { region, choice } of regions.filter(({ region }) => region !== tableRegion && region.kind !== "header"))
+  for (const { region, choice } of regions.filter(
+    ({ region }) => region !== tableRegion && region.kind !== "header",
+  ))
     lines.push(
       `      {/* TODO ${region.kind}${region.label ? ` "${region.label.replace(/\*\//g, "")}"` : ""}: ${choice.use ? `use ${choice.use} from ${choice.import}` : "new component needed"} */}`,
     );
   lines.push("    </div>", "  );", "}", "");
-  return lines.filter((line) => line !== "").join("\n").replace(/\n(export const dynamic)/, "\n\n$1").replace(/\n(export default)/, "\n\n$1");
+  return lines
+    .filter((line) => line !== "")
+    .join("\n")
+    .replace(/\n(export const dynamic)/, "\n\n$1")
+    .replace(/\n(export default)/, "\n\n$1");
 };
 
 const actionsFile = (slug: string, model: MlsuiteUiModel) => {
-  const writes = model.actions.filter((action) => ["create", "update", "delete", "submit"].includes(action.kind));
+  const writes = model.actions.filter((action) =>
+    ["create", "update", "delete", "submit"].includes(action.kind),
+  );
   return [
     "'use server';",
     "/**",
@@ -339,17 +393,23 @@ const actionsFile = (slug: string, model: MlsuiteUiModel) => {
     "",
     ...writes.flatMap((action) => {
       const entity = action.entity
-        ? model.entities.find((candidate) => candidate.name.toLowerCase() === action.entity?.toLowerCase())
+        ? model.entities.find(
+            (candidate) =>
+              candidate.name.toLowerCase() === action.entity?.toLowerCase(),
+          )
         : undefined;
       const fields = entity ? columnsOf(entity) : [];
       const schemaName = `${camel(action.id)}Input`;
       return [
         `const ${schemaName} = z.object({`,
-        ...(action.kind === "update" || action.kind === "delete" ? ["  id: z.string().min(1),"] : []),
+        ...(action.kind === "update" || action.kind === "delete"
+          ? ["  id: z.string().min(1),"]
+          : []),
         ...(action.kind === "delete"
           ? []
           : fields.map(
-              ({ field, column }) => `  ${camel(column)}: ${ZOD_TYPES[field.type]}${field.required === true ? "" : ".optional()"},`,
+              ({ field, column }) =>
+                `  ${camel(column)}: ${ZOD_TYPES[field.type]}${field.required === true ? "" : ".optional()"},`,
             )),
         "});",
         "",
@@ -371,12 +431,17 @@ const actionsFile = (slug: string, model: MlsuiteUiModel) => {
 const apiRoutes = (slug: string, model: MlsuiteUiModel) => {
   const grouped = new Map<string, MlsuiteUiModel["api_calls"]>();
   for (const call of model.api_calls) {
-    const segments = call.path
-      .split("?")[0]
-      ?.split("/")
-      .filter((segment) => segment !== "" && !/^(api|v\d+)$/i.test(segment))
-      .map((segment) => (/^(\d+|[0-9a-f-]{16,}|:\w+|\{\w+\})$/i.test(segment) ? "[id]" : snake(segment).replace(/_/g, "-")))
-      .slice(0, 3) ?? [];
+    const segments =
+      call.path
+        .split("?")[0]
+        ?.split("/")
+        .filter((segment) => segment !== "" && !/^(api|v\d+)$/i.test(segment))
+        .map((segment) =>
+          /^(\d+|[0-9a-f-]{16,}|:\w+|\{\w+\})$/i.test(segment)
+            ? "[id]"
+            : snake(segment).replace(/_/g, "-"),
+        )
+        .slice(0, 3) ?? [];
     const route = segments.join("/") || "root";
     grouped.set(route, [...(grouped.get(route) ?? []), call]);
   }
@@ -389,23 +454,30 @@ const apiRoutes = (slug: string, model: MlsuiteUiModel) => {
       [
         "/**",
         ` * /api/${slug}/${route} - draft from rea-ml. Observed in the source app:`,
-        ...calls.map((call) => ` *   ${call.method} ${call.path}${call.purpose ? ` - ${call.purpose}` : ""}`),
+        ...calls.map(
+          (call) =>
+            ` *   ${call.method} ${call.path}${call.purpose ? ` - ${call.purpose}` : ""}`,
+        ),
         " * Prefer server actions for the app's own UI; keep an API route only when",
         " * something outside the shell (extension, integration, mobile) calls it.",
         " */",
         "import { NextResponse } from 'next/server';",
         "import { getCurrentUser } from '@/lib/session';",
         "",
-        ...methods.flatMap((method) => [
-          `export async function ${method}(${hasId ? "_req: Request, ctx: { params: Promise<{ id: string }> }" : "_req: Request"}) {`,
-          "  const user = await getCurrentUser();",
-          "  if (!user) return NextResponse.json({ error: 'unauthorised' }, { status: 401 });",
-          hasId ? "  const { id } = await ctx.params;" : "",
-          `  // TODO ${method}: call @mlsuite-app/${slug} helpers.`,
-          hasId ? "  return NextResponse.json({ id }, { status: 501 });" : "  return NextResponse.json({}, { status: 501 });",
-          "}",
-          "",
-        ]).filter((line) => line !== ""),
+        ...methods
+          .flatMap((method) => [
+            `export async function ${method}(${hasId ? "_req: Request, ctx: { params: Promise<{ id: string }> }" : "_req: Request"}) {`,
+            "  const user = await getCurrentUser();",
+            "  if (!user) return NextResponse.json({ error: 'unauthorised' }, { status: 401 });",
+            hasId ? "  const { id } = await ctx.params;" : "",
+            `  // TODO ${method}: call @mlsuite-app/${slug} helpers.`,
+            hasId
+              ? "  return NextResponse.json({ id }, { status: 501 });"
+              : "  return NextResponse.json({}, { status: 501 });",
+            "}",
+            "",
+          ])
+          .filter((line) => line !== ""),
         "",
       ].join("\n"),
     );
@@ -452,9 +524,21 @@ export const buildMlsuiteBlueprint = (
     `${JSON.stringify(
       {
         extends: "../../tsconfig.base.json",
-        compilerOptions: { outDir: "./dist", rootDir: "./src", composite: true },
+        compilerOptions: {
+          outDir: "./dist",
+          rootDir: "./src",
+          composite: true,
+        },
         include: ["src/**/*"],
-        exclude: ["node_modules", "dist", ".next", ".turbo", "src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.spec.ts"],
+        exclude: [
+          "node_modules",
+          "dist",
+          ".next",
+          ".turbo",
+          "src/**/*.test.ts",
+          "src/**/*.test.tsx",
+          "src/**/*.spec.ts",
+        ],
       },
       null,
       2,
@@ -462,19 +546,37 @@ export const buildMlsuiteBlueprint = (
   );
   files.set(
     `${appRoot}/src/index.ts`,
-    [`// Public API for @mlsuite-app/${slug}`, "export * from './lib/queries';", "export type * from './types';", ""].join("\n"),
+    [
+      `// Public API for @mlsuite-app/${slug}`,
+      "export * from './lib/queries';",
+      "export type * from './types';",
+      "",
+    ].join("\n"),
   );
   files.set(`${appRoot}/src/types.ts`, typesFile(slug, model));
   files.set(`${appRoot}/src/lib/queries.ts`, queriesFile(slug, model));
-  if (model.entities.length > 0) files.set(`${appRoot}/migrations/001_core.sql`, migration(slug, model));
+  if (model.entities.length > 0)
+    files.set(`${appRoot}/migrations/001_core.sql`, migration(slug, model));
 
   const routes = model.screens.map((screen) => {
     const route = routeOf(slug, model, screen);
     const relative = route.slice(`/${slug}`.length).replace(/^\//, "");
-    files.set(`${shellRoot}/${relative ? `${relative}/` : ""}page.tsx`, pageFile(profile, slug, model, screen));
-    return { screen_id: screen.id, title: screen.title, route, source: screen.route_hint ?? null, evidence_ids: screen.evidence_ids ?? [] };
+    files.set(
+      `${shellRoot}/${relative ? `${relative}/` : ""}page.tsx`,
+      pageFile(profile, slug, model, screen),
+    );
+    return {
+      screen_id: screen.id,
+      title: screen.title,
+      route,
+      source: screen.route_hint ?? null,
+      evidence_ids: screen.evidence_ids ?? [],
+    };
   });
-  if (model.screens.length > 0 && !routes.some((route) => route.route === `/${slug}`))
+  if (
+    model.screens.length > 0 &&
+    !routes.some((route) => route.route === `/${slug}`)
+  )
     files.set(
       `${shellRoot}/page.tsx`,
       [
@@ -486,34 +588,53 @@ export const buildMlsuiteBlueprint = (
         "",
       ].join("\n"),
     );
-  if (model.actions.some((action) => ["create", "update", "delete", "submit"].includes(action.kind)))
+  if (
+    model.actions.some((action) =>
+      ["create", "update", "delete", "submit"].includes(action.kind),
+    )
+  )
     files.set(`${shellRoot}/actions.ts`, actionsFile(slug, model));
   const api = apiRoutes(slug, model);
   for (const [path, content] of api) files.set(path, content);
 
+  const cutover = buildCutover(model);
   const openQuestions = [
-    ...model.entities.filter((entity) => entity.fields.length === 0).map((entity) => `Entity ${entity.name}: no fields observed.`),
+    // Cutover first: it decides whether the build can start at all.
+    ...cutover.openQuestions,
+    ...model.entities
+      .filter((entity) => entity.fields.length === 0)
+      .map((entity) => `Entity ${entity.name}: no fields observed.`),
     ...model.entities.flatMap((entity) =>
       entity.fields
         .filter((field) => field.type === "unknown")
-        .map((field) => `Entity ${entity.name}.${field.name}: type not observed (drafted as TEXT).`),
+        .map(
+          (field) =>
+            `Entity ${entity.name}.${field.name}: type not observed (drafted as TEXT).`,
+        ),
     ),
-    ...model.screens.filter((screen) => !screen.purpose).map((screen) => `Screen ${screen.id}: purpose not observed.`),
+    ...model.screens
+      .filter((screen) => !screen.purpose)
+      .map((screen) => `Screen ${screen.id}: purpose not observed.`),
     ...model.screens.flatMap((screen) =>
       screen.regions.flatMap((region) => {
         const entity = region.entity
-          ? model.entities.find((candidate) => candidate.name.toLowerCase() === region.entity?.toLowerCase())
+          ? model.entities.find(
+              (candidate) =>
+                candidate.name.toLowerCase() === region.entity?.toLowerCase(),
+            )
           : undefined;
         if (!entity) return [];
         const known = new Set(columnsOf(entity).map(({ column }) => column));
         return (region.fields ?? [])
           .filter((field) => !known.has(snake(field.name)))
-          .map((field) => `Screen ${screen.id}: column "${field.name}" is not a field of ${entity.name} (join, derived value or missing field?).`);
+          .map(
+            (field) =>
+              `Screen ${screen.id}: column "${field.name}" is not a field of ${entity.name} (join, derived value or missing field?).`,
+          );
       }),
     ),
     ...mapping.unmapped.map((entry) => `${entry.kind}: ${entry.detail}`),
     "Which roles may open this app (apps.ts requiredRoles)?",
-    "Does any data migrate from the source system, and who owns that import?",
   ];
 
   const blueprint = {
@@ -524,10 +645,19 @@ export const buildMlsuiteBlueprint = (
     tables: model.entities.map((entity) => ({
       entity: entity.name,
       table: `${snake(slug)}.${plural(snake(entity.name))}`,
-      columns: columnsOf(entity).map(({ field, column }) => ({ column, type: SQL_TYPES[field.type], observed: field.name })),
+      columns: columnsOf(entity).map(({ field, column }) => ({
+        column,
+        type: SQL_TYPES[field.type],
+        observed: field.name,
+      })),
     })),
-    api: [...api.keys()].map((path) => path.replace("scaffold/apps/shell/src/app", "").replace(/\/route\.ts$/, "")),
+    api: [...api.keys()].map((path) =>
+      path
+        .replace("scaffold/apps/shell/src/app", "")
+        .replace(/\/route\.ts$/, ""),
+    ),
     actions: model.actions,
+    ...cutover.json,
   };
   files.set("blueprint.json", `${JSON.stringify(blueprint, null, 2)}\n`);
   files.set("token-map.json", `${JSON.stringify(mapping, null, 2)}\n`);
@@ -539,7 +669,8 @@ export const buildMlsuiteBlueprint = (
         rebuilt_route: route.route,
         source: route.source,
         source_evidence_ids: route.evidence_ids,
-        check: "Structure, not pixels: same regions and fields as the source, ML Suite look. Capture both with capture_web_screenshot and compare_web_screenshots.",
+        check:
+          "Structure, not pixels: same regions and fields as the source, ML Suite look. Capture both with capture_web_screenshot and compare_web_screenshots.",
       })),
       null,
       2,
@@ -547,7 +678,9 @@ export const buildMlsuiteBlueprint = (
   );
 
   const layout = profile.layout as Record<string, unknown>;
-  const registration = Array.isArray(layout.registration) ? (layout.registration as string[]) : [];
+  const registration = Array.isArray(layout.registration)
+    ? (layout.registration as string[])
+    : [];
   files.set(
     "README.md",
     [
@@ -565,6 +698,7 @@ export const buildMlsuiteBlueprint = (
       `- \`scaffold/apps/shell/src/app/(app)/${slug}/\`: pages and server actions`,
       "- `fidelity/screens.json`: which rebuilt route to compare with which source screen",
       "",
+      ...cutover.readme,
       "## Coverage",
       "",
       `- Screens: ${model.screens.length} -> routes: ${routes.length}`,

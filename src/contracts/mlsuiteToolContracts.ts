@@ -9,7 +9,11 @@ import type { ToolContract } from "./toolContractTypes.js";
 import { toolContractMetadata, toolEffects } from "./toolEffects.js";
 
 const exampleModel: { [key: string]: JsonValue } = {
-  app: { name: "Asset tracker", source_kind: "web", source_ref: "https://assets.example.test" },
+  app: {
+    name: "Asset tracker",
+    source_kind: "web",
+    source_ref: "https://assets.example.test",
+  },
   screens: [
     {
       id: "items",
@@ -17,7 +21,14 @@ const exampleModel: { [key: string]: JsonValue } = {
       purpose: "Every tracked device and who holds it.",
       regions: [
         { kind: "filter-bar" },
-        { kind: "table", entity: "Item", fields: [{ name: "Asset tag", type: "string" }, { name: "Holder", type: "reference", reference: "User" }] },
+        {
+          kind: "table",
+          entity: "Item",
+          fields: [
+            { name: "Asset tag", type: "string" },
+            { name: "Holder", type: "reference", reference: "User" },
+          ],
+        },
       ],
     },
   ],
@@ -26,9 +37,31 @@ const exampleModel: { [key: string]: JsonValue } = {
     { value: "#2563eb", role: "accent" },
   ],
   typography: [{ size_px: 24, weight: 600, role: "page-title" }],
-  entities: [{ name: "Item", fields: [{ name: "Asset tag", type: "string", required: true }] }],
+  entities: [
+    {
+      name: "Item",
+      fields: [{ name: "Asset tag", type: "string", required: true }],
+    },
+  ],
   api_calls: [{ method: "GET", path: "/api/items", entity: "Item" }],
-  actions: [{ id: "create-item", label: "Add item", kind: "create", entity: "Item", screen_id: "items" }],
+  actions: [
+    {
+      id: "create-item",
+      label: "Add item",
+      kind: "create",
+      entity: "Item",
+      screen_id: "items",
+    },
+  ],
+  existing_data: [
+    {
+      entity: "Item",
+      location: "source",
+      record_count: 120,
+      decision: "migrate",
+    },
+  ],
+  retire: [{ name: "Asset spreadsheet import", owner_apps: ["inventory"] }],
 };
 
 /** ML fork: rebuild observed software on the ML Suite stack and design system. */
@@ -44,7 +77,10 @@ export const MLSUITE_TOOL_CONTRACTS = [
     examples: [
       {
         title: "Map an observed web app onto the navy/dark ML Suite profile",
-        input: { profile_path: "/tmp/rea-ml/profiles/mlsuite.json", ui_model: exampleModel },
+        input: {
+          profile_path: "/tmp/rea-ml/profiles/mlsuite.json",
+          ui_model: exampleModel,
+        },
       },
     ],
   },
@@ -55,7 +91,7 @@ export const MLSUITE_TOOL_CONTRACTS = [
       toolEffects({ writesFilesystem: true, idempotent: false }),
     ),
     description:
-      "Write an ML Suite rebuild blueprint to an absent absolute output_directory whose parent exists: blueprint.json (routes, tables, API routes, actions), token-map.json, a scaffold that follows the ML Suite structure conventions (apps/<slug> domain package with SQL migration and pg queries, shell pages and server actions styled only with mls-* utilities) and fidelity/screens.json pairing rebuilt routes with source screens. Reports coverage and open questions. dry_run lists files without writing. Never writes into the ML Suite checkout.",
+      "Write an ML Suite rebuild blueprint to an absent absolute output_directory whose parent exists: blueprint.json (routes, tables, API routes, actions, existing data and cutover decisions per entity, integrations to retire, ML Suite platform patterns that apply), token-map.json, a scaffold that follows the ML Suite structure conventions (apps/<slug> domain package with SQL migration and pg queries, shell pages and server actions styled only with mls-* utilities) and fidelity/screens.json pairing rebuilt routes with source screens. Reports coverage and open questions; unknown cutover decisions come first and must be answered by the operator before build. dry_run lists files without writing. Never writes into the ML Suite checkout.",
     kind: "application",
     inputSchema: exportMlsuiteBlueprintInputSchema,
     outputSchema: mlsuiteBlueprintReportSchema,
